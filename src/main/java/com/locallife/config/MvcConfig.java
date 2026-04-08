@@ -26,6 +26,8 @@ public class MvcConfig implements WebMvcConfigurer {
                 "/blog/hot",
                 "/shop/**",
                 "/shop-type/**",
+                "/**/**",   //  测试用，生产环境需要删除
+                "/cache/stats",
                 "/upload/**",   //  测试用，生产环境需要删除
                 "/voucher/**"   //  测试用，生产环境需要删除
         ).order(1); //  然后再验证用户是否存在

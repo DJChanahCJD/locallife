@@ -4,6 +4,7 @@ import com.locallife.dto.Result;
 import com.locallife.entity.Shop;
 import com.locallife.mapper.ShopMapper;
 import com.locallife.service.IShopService;
+import com.locallife.service.CacheService;
 import com.locallife.utils.CacheClient;
 import com.locallife.utils.RedisConstants;
 import com.locallife.utils.SystemConstants;
@@ -39,18 +40,28 @@ public class ShopServiceImpl extends ServiceImpl<ShopMapper, Shop> implements IS
     private StringRedisTemplate stringRedisTemplate;
     @Resource
     private CacheClient cacheClient;
+    @Resource
+    private CacheService cacheService;
 
     @Override
     public Result queryShopById(Long id) {
+        // 使用多级缓存查询（L1: Caffeine本地缓存, L2: Redis分布式缓存）
+        // 对于普通店铺信息，使用普通缓存策略
+        Shop shop = cacheService.query(RedisConstants.CACHE_SHOP_KEY, id, Shop.class, this::getById, RedisConstants.CACHE_SHOP_TTL);
+        
+        // 如果是热门店铺，可以使用热点缓存策略（带逻辑过期）
+        // Shop shop = cacheService.queryHot(RedisConstants.CACHE_SHOP_KEY, id, Shop.class, this::getById, RedisConstants.CACHE_SHOP_TTL);
+        
+        // 保留原有的缓存实现作为备选方案
         // 缓存穿透
         // Shop shop = cacheClient.
         //     queryWithPassThrough(RedisConstants.CACHE_SHOP_KEY, id, Shop.class, this::getById, RedisConstants.CACHE_SHOP_TTL, TimeUnit.MINUTES);
         // 缓存击穿 - 互斥锁
-        Shop shop = cacheClient.
-                queryWithMutex(RedisConstants.CACHE_SHOP_KEY, RedisConstants.LOCK_SHOP_KEY, id, Shop.class, this::getById, RedisConstants.CACHE_SHOP_TTL, TimeUnit.MINUTES);
+        // Shop shop = cacheClient.
+        //     queryWithMutex(RedisConstants.CACHE_SHOP_KEY, RedisConstants.LOCK_SHOP_KEY, id, Shop.class, this::getById, RedisConstants.CACHE_SHOP_TTL, TimeUnit.MINUTES);
         // 缓存击穿 - 逻辑过期（无重建缓存操作，只针对临时热点数据）
-        //    Shop shop = cacheClient.
-        //    queryWithLogicalExpire(RedisConstants.CACHE_SHOP_KEY, RedisConstants.LOCK_SHOP_KEY, id, Shop.class, this::getById, RedisConstants.CACHE_SHOP_TTL, TimeUnit.MINUTES);
+        // Shop shop = cacheClient.
+        //     queryWithLogicalExpire(RedisConstants.CACHE_SHOP_KEY, RedisConstants.LOCK_SHOP_KEY, id, Shop.class, this::getById, RedisConstants.CACHE_SHOP_TTL, TimeUnit.MINUTES);
 
         // 返回
         return Result.ok(shop);
@@ -66,9 +77,9 @@ public class ShopServiceImpl extends ServiceImpl<ShopMapper, Shop> implements IS
         System.out.println("【shop】:" + shop);
         // 1. 更新数据库
         updateById(shop);
-        // 2. 删除缓存
+        // 2. 删除多级缓存（同时删除本地缓存和Redis缓存）
         String key = RedisConstants.CACHE_SHOP_KEY + shop.getId();
-        stringRedisTemplate.delete(key);
+        cacheService.delete(key);
         // 3. 返回
         return Result.ok();
     }

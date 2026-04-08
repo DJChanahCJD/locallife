@@ -33,6 +33,9 @@ public class RedisIdWorker {
         long count = stringRedisTemplate.opsForValue().increment("icr:" + keyPrefix + ":" + date);
 
         // 拼接（64位long, 0符号位 + 31时间戳 + 32 序列号）
+        // 0符号位：确保结果为正数
+        // 31时间戳：最多可以使用2^31-1秒，约68年
+        // 32序列号：最多可以使用2^32-1个ID, 约4294967295个ID
         return ((timestamp << COUNT_BITS) & Long.MAX_VALUE) | count;
     }
 }

@@ -1,0 +1,52 @@
+spring:
+  application:
+    name: locallife-gateway
+  cloud:
+    nacos:
+      discovery:
+        server-addr: localhost:8848
+        username: nacos
+        password: nacos
+        namespace: public
+    gateway:
+      discovery:
+        locator:
+          enabled: true
+          lower-case-service-id: true
+      routes:
+        - id: user-service
+          uri: lb://locallife-user
+          predicates:
+            - Path=/api/user/**
+          filters:
+            - StripPrefix=1
+        - id: shop-service
+          uri: lb://locallife-shop
+          predicates:
+            - Path=/api/shop/**
+          filters:
+            - StripPrefix=1
+        - id: voucher-service
+          uri: lb://locallife-voucher
+          predicates:
+            - Path=/api/voucher/**
+          filters:
+            - StripPrefix=1
+        - id: order-service
+          uri: lb://locallife-order
+          predicates:
+            - Path=/api/order/**
+          filters:
+            - StripPrefix=1
+
+server:
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: '*'
+  endpoint:
+    health:
+      show-details: always
